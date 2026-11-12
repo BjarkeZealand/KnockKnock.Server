@@ -1,0 +1,137 @@
+@startuml klassediagram
+title Knock Knock Server - klassediagram
+skinparam classAttributeIconSize 0
+hide empty members
+
+package "Options (konfiguration)" {
+  class ServerOptions {
+    +Port : int
+    +MaxClients : int
+  }
+  class JokeSelectionOptions {
+    +Strategy : string
+  }
+  class JokeCatalogOptions {
+    +Jokes : List<KnockKnockJoke>
+  }
+}
+
+package "Jokes (Strategy Pattern)" {
+  class KnockKnockJoke {
+    +Who : string
+    +Punchline : string
+  }
+
+  interface IJokeSelector {
+    +SelectJoke() : KnockKnockJoke
+  }
+
+  class RandomJokeSelector {
+    -_jokes : IReadOnlyList<KnockKnockJoke>
+    +SelectJoke() : KnockKnockJoke
+  }
+
+  class SequentialJokeSelector {
+    -_jokes : IReadOnlyList<KnockKnockJoke>
+    -_nextIndex : int
+    -_lock : object
+    +SelectJoke() : KnockKnockJoke
+  }
+
+  class JokeSelectionStrategies <<static>> {
+    -{static} Strategies : Dictionary<string, Type>
+    +{static} IsKnown(name : string) : bool
+    +{static} KnownNames : string
+    +{static} AddJokeSelection(services : IServiceCollection)
+  }
+}
+
+package "Conversation (samtalelogik)" {
+  interface IConversation {
+    +IsFinished : bool
+    +Start() : string
+    +HandleMessage(message : string) : string
+  }
+
+  interface IConversationFactory {
+    +Create() : IConversation
+  }
+
+  enum ConversationState {
+    WaitingForWhosThere
+    WaitingForWho
+    Finished
+  }
+
+  class KnockKnockConversation {
+    -_joke : KnockKnockJoke
+    +State : ConversationState
+    +IsFinished : bool
+    +Start() : string
+    +HandleMessage(message : string) : string
+  }
+
+  class KnockKnockConversationFactory {
+    -_jokeSelector : IJokeSelector
+    +Create() : IConversation
+  }
+}
+
+package "Networking (TCP)" {
+  class KnockKnockServer {
+    -_options : ServerOptions
+    -_sessions : Dictionary<int, ClientSession>
+    -_lock : object
+    +Run(stoppingToken : CancellationToken)
+    -HandleNewConnection(client : TcpClient)
+    -ServeClient(clientId : int, client : TcpClient)
+    -Reject(client : TcpClient)
+    -Shutdown()
+  }
+
+  class ClientSession {
+    +Client : TcpClient
+    +Thread : Thread
+  }
+
+  class ClientHandler {
+    -_client : TcpClient
+    -_conversation : IConversation
+    +Run() : bool
+  }
+}
+
+IJokeSelector <|.. RandomJokeSelector
+IJokeSelector <|.. SequentialJokeSelector
+IJokeSelector ..> KnockKnockJoke : returnerer
+RandomJokeSelector ..> JokeCatalogOptions
+SequentialJokeSelector ..> JokeCatalogOptions
+JokeCatalogOptions o-- "1..*" KnockKnockJoke
+JokeSelectionStrategies ..> JokeSelectionOptions : læser Strategy
+JokeSelectionStrategies ..> IJokeSelector : opretter
+
+IConversation <|.. KnockKnockConversation
+IConversationFactory <|.. KnockKnockConversationFactory
+KnockKnockConversationFactory o--> "1" IJokeSelector : bruger
+KnockKnockConversationFactory ..> KnockKnockConversation : opretter
+KnockKnockConversation o--> "1" KnockKnockJoke
+KnockKnockConversation --> ConversationState
+
+KnockKnockServer ..> ServerOptions
+KnockKnockServer o--> "1" IConversationFactory : bruger
+KnockKnockServer *-- "0..MaxClients" ClientSession : aktive klienter
+KnockKnockServer ..> ClientHandler : opretter én pr. klient (egen Thread)
+ClientHandler o--> "1" IConversation : bruger
+
+note bottom of KnockKnockServer
+  Netværkslaget kender kun
+  IConversationFactory / IConversation
+  - ikke vittigheder eller regler.
+end note
+legend right
+  Realisering (stiplet, trekant): klasse implementerer interface
+  Aggregering (hul rombe): objekt modtaget i konstruktøren og gemt i et felt
+  Komposition (fyldt rombe): klassen opretter selv objektet
+  Afhængighed (stiplet pil): bruges eller oprettes i en metode
+endlegend
+@enduml

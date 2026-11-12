@@ -1,0 +1,19 @@
+@startuml tilstandsdiagram
+title Knock Knock-samtale (én klient)
+hide empty description
+
+' Notation: event [guard] / effect
+
+[*] --> WaitingForWhosThere : klient forbinder /\nsend "Knock! Knock!"
+
+WaitingForWhosThere --> WaitingForWho : besked modtaget\n[besked er "Who's there?"] /\nsend <Who>
+WaitingForWhosThere --> WaitingForWhosThere : besked modtaget\n[andet svar] /\nsend fejlbesked + "Knock! Knock!"
+
+WaitingForWho --> Finished : besked modtaget\n[besked er "<Who> who?"] /\nsend <Punchline>
+WaitingForWho --> WaitingForWho : besked modtaget\n[andet svar] /\nsend fejlbesked + <Who>
+
+Finished --> [*] : / luk forbindelsen
+
+WaitingForWhosThere --> [*] : klient afbryder
+WaitingForWho --> [*] : klient afbryder
+@enduml
